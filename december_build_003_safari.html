@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050b17">
+  <title>December — Build 003</title>
+  <style>
+    :root { color-scheme: dark; --cyan:#65f4ff; --blue:#4b8dff; --muted:#91a6c4; }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; min-height:100vh; padding:24px 18px 36px;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      color:#eef8ff; background:radial-gradient(ellipse at 50% 32%,#10294b 0,#071326 42%,#030711 100%);
+      display:flex; justify-content:center;
+    }
+    main { width:min(100%,560px); text-align:center; }
+    .eyebrow { color:var(--cyan); letter-spacing:.22em; font-size:11px; font-weight:700; margin-top:12px; }
+    h1 { font-size:clamp(27px,7vw,38px); margin:9px 0 4px; font-weight:650; }
+    .sub { color:var(--muted); font-size:14px; margin:0 auto; max-width:340px; line-height:1.5; }
+    .orb-wrap { height:285px; display:grid; place-items:center; position:relative; margin:10px 0 4px; }
+    .ring { position:absolute; width:230px; height:230px; border:1px solid #55dfff55; border-radius:50%; box-shadow:0 0 25px #3bdfff22,inset 0 0 25px #3bdfff18; }
+    .ring.r2 { width:270px;height:180px; transform:rotate(-27deg); border-color:#6a8eff66; }
+    .ring.r3 { width:270px;height:180px; transform:rotate(27deg); border-color:#6a8eff44; }
+    .orb { width:150px;height:150px;border-radius:50%; position:relative;
+      background:radial-gradient(circle at 35% 28%,#eaffff 0,#8cf7ff 8%,#31bde8 24%,#1660a6 54%,#071d43 76%,#020814 100%);
+      box-shadow:0 0 25px #45dfffaa,0 0 65px #188cff77, inset -12px -16px 30px #020817;
+      animation:float 4s ease-in-out infinite;
+    }
+    .orb:after { content:"";position:absolute;inset:18px;border-radius:50%;border:1px solid #d8ffff88;filter:blur(.3px); }
+    @keyframes float { 0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-8px) scale(1.025)} }
+    .status { color:var(--cyan);font-size:13px;letter-spacing:.08em;min-height:20px;margin:5px 0 20px; }
+    .panel { background:#0b1930cc;border:1px solid #4fcfff44;border-radius:18px;padding:18px;margin:13px 0;text-align:left;box-shadow:0 12px 35px #0005; }
+    .panel h2 { font-size:17px;margin:0 0 7px; }
+    .hint { color:var(--muted);font-size:12px;line-height:1.45;margin:0 0 14px; }
+    .controls { display:flex;gap:10px;flex-wrap:wrap; }
+    button { appearance:none;border:1px solid #5deaff88;border-radius:12px;padding:12px 14px;
+      color:#effcff;background:linear-gradient(135deg,#123b61,#10264b);font-size:14px;font-weight:600;flex:1;min-width:130px; }
+    button.primary { background:linear-gradient(135deg,#087da5,#2452b4); }
+    button:disabled { opacity:.42; }
+    .switchline { display:flex;align-items:center;gap:10px;margin-top:13px;color:#c8d9ec;font-size:13px; }
+    input[type=checkbox] { width:18px;height:18px;accent-color:#45dff5; }
+    .state { color:var(--muted);font-size:12px;margin-top:12px;min-height:18px; }
+    video { width:100%;max-height:270px;object-fit:cover;background:#020711;border-radius:12px;margin-top:12px;display:none; }
+    .foot { color:#7187a6;font-size:11px;line-height:1.5;margin:20px 8px 0; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">PROJECT DECEMBER · BUILD 003</div>
+  <h1>December</h1>
+  <p class="sub">Voice and vision interface prototype</p>
+
+  <div class="orb-wrap" aria-hidden="true">
+    <div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="orb"></div>
+  </div>
+  <div class="status" id="overallStatus">SYSTEM STANDBY</div>
+
+  <section class="panel">
+    <h2>Voice interface</h2>
+    <p class="hint">Allow microphone access to activate your device’s audio input. This prototype does not transcribe speech or connect to an AI service.</p>
+    <div class="controls">
+      <button class="primary" id="micStart">Enable microphone</button>
+      <button id="micStop" disabled>Stop microphone</button>
+    </div>
+    <label class="switchline"><input type="checkbox" id="continuous"> Keep microphone active while this page is open</label>
+    <div class="state" id="micState">Microphone is off.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Vision interface</h2>
+    <p class="hint">Start a live camera preview. Video stays in this browser page and is not uploaded or analyzed.</p>
+    <div class="controls">
+      <button class="primary" id="camStart">Start camera</button>
+      <button id="camStop" disabled>Stop camera</button>
+      <button id="camFlip" disabled>Switch camera</button>
+    </div>
+    <video id="preview" autoplay playsinline muted></video>
+    <div class="state" id="camState">Camera is off.</div>
+  </section>
+
+  <p class="foot">For camera and microphone access, open this page in Safari over HTTPS and allow the requested permissions. Keep this page open while using the prototype. No media is sent to a server.</p>
+</main>
+<script>
+  let audioStream = null;
+  let videoStream = null;
+  let facingMode = "user";
+  const overall = document.getElementById("overallStatus");
+  const micState = document.getElementById("micState");
+  const camState = document.getElementById("camState");
+  const micStart = document.getElementById("micStart");
+  const micStop = document.getElementById("micStop");
+  const continuous = document.getElementById("continuous");
+  const camStart = document.getElementById("camStart");
+  const camStop = document.getElementById("camStop");
+  const camFlip = document.getElementById("camFlip");
+  const preview = document.getElementById("preview");
+
+  function updateOverall() {
+    overall.textContent = (audioStream || videoStream) ? "LOCAL HARDWARE CONNECTED" : "SYSTEM STANDBY";
+  }
+  async function startMic() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      micState.textContent = "Microphone access is unavailable here. Open the published HTTPS page in Safari.";
+      return;
+    }
+    try {
+      audioStream = await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+      micState.textContent = continuous.checked
+        ? "Microphone active. It will remain on while this page stays open."
+        : "Microphone active. No speech transcription is running.";
+      micStart.disabled = true; micStop.disabled = false; updateOverall();
+    } catch (e) {
+      micState.textContent = "Microphone permission was denied or unavailable: " + e.message;
+    }
+  }
+  function stopMic() {
+    audioStream?.getTracks().forEach(t => t.stop()); audioStream = null;
+    micState.textContent = "Microphone is off.";
+    micStart.disabled = false; micStop.disabled = true; updateOverall();
+  }
+  async function startCamera() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      camState.textContent = "Camera access is unavailable here. Open the published HTTPS page in Safari.";
+      return;
+    }
+    try {
+      videoStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facingMode}},audio:false});
+      preview.srcObject = videoStream; preview.style.display = "block";
+      camState.textContent = "Live camera preview active. No image analysis or upload is running.";
+      camStart.disabled = true; camStop.disabled = false; camFlip.disabled = false; updateOverall();
+    } catch (e) {
+      camState.textContent = "Camera permission was denied or unavailable: " + e.message;
+    }
+  }
+  function stopCamera() {
+    videoStream?.getTracks().forEach(t => t.stop()); videoStream = null;
+    preview.srcObject = null; preview.style.display = "none";
+    camState.textContent = "Camera is off.";
+    camStart.disabled = false; camStop.disabled = true; camFlip.disabled = true; updateOverall();
+  }
+  async function flipCamera() {
+    facingMode = facingMode === "user" ? "environment" : "user";
+    stopCamera(); await startCamera();
+  }
+  micStart.addEventListener("click", startMic);
+  micStop.addEventListener("click", stopMic);
+  camStart.addEventListener("click", startCamera);
+  camStop.addEventListener("click", stopCamera);
+  camFlip.addEventListener("click", flipCamera);
+  continuous.addEventListener("change", () => {
+    if (audioStream) micState.textContent = continuous.checked
+      ? "Microphone active. It will remain on while this page stays open."
+      : "Microphone active. No speech transcription is running.";
+  });
+  window.addEventListener("pagehide", () => { stopMic(); stopCamera(); });
+</script>
+</body>
+</html>
